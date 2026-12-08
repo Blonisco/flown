@@ -76,8 +76,35 @@ bool ResourceStore::saveResource(const model::Resource &resource)
     query.addBindValue(key(resource.id));
     query.addBindValue(static_cast<int>(resource.type));
     query.addBindValue(resource.location.toString(QUrl::FullyEncoded));
-    query.addBindValue(resource.displayName);
+    query.addBindValue(resource.displayName.isNull() ? QStringLiteral("") : resource.displayName);
     return query.exec() || fail(query.lastError().text());
+}
+
+bool ResourceStore::saveResourceInContext(const QUuid &contextId, const model::Resource &resource)
+{
+    if (!db_.transaction()) return fail(db_.lastError().text());
+    if (saveResource(resource) && addResourceToContext(contextId, resource.id)) {
+        if (db_.commit()) return true;
+        fail(db_.lastError().text());
+    }
+    db_.rollback();
+    return false;
+}
+
+QStringList ResourceStore::contextNamesForResource(const QUuid &resourceId)
+{
+    QSqlQuery query(db_);
+    query.prepare(QStringLiteral("SELECT c.name FROM contexts c JOIN context_resources cr "
+                                 "ON c.id=cr.context_id WHERE cr.resource_id=? ORDER BY c.name COLLATE NOCASE"));
+    query.addBindValue(key(resourceId));
+    error_.clear();
+    if (!query.exec()) {
+        fail(query.lastError().text());
+        return {};
+    }
+    QStringList names;
+    while (query.next()) names.append(query.value(0).toString());
+    return names;
 }
 
 bool ResourceStore::saveContext(const model::Context &context)
@@ -150,6 +177,26 @@ std::optional<model::Context> ResourceStore::context(const QUuid &id)
     links.addBindValue(key(id));
     if (!links.exec()) { fail(links.lastError().text()); return std::nullopt; }
     while (links.next()) result.addResource(QUuid(links.value(0).toString()));
+    return result;
+}
+
+QVector<model::Context> ResourceStore::contexts()
+{
+    QVector<model::Context> result;
+    QSqlQuery query(db_);
+    if (!query.exec(QStringLiteral("SELECT c.id,c.name,c.description,cr.resource_id FROM contexts c "
+                                    "LEFT JOIN context_resources cr ON c.id=cr.context_id "
+                                    "ORDER BY c.name COLLATE NOCASE,c.id,cr.rowid"))) {
+        fail(query.lastError().text());
+        return result;
+    }
+    while (query.next()) {
+        const QUuid id(query.value(0).toString());
+        if (result.isEmpty() || result.last().id() != id)
+            result.emplaceBack(id, query.value(1).toString(), query.value(2).toString());
+        if (!query.value(3).isNull())
+            result.last().addResource(QUuid(query.value(3).toString()));
+    }
     return result;
 }
 

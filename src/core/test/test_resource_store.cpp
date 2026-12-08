@@ -20,6 +20,8 @@ private slots:
     void invalidInputAndMissingRecords();
     void defaultEmptyFields();
     void constructorOpenFailure();
+    void listsContextsForSidebar();
+    void savesResourceAndMembershipTogether();
 };
 
 void ResourceStoreTest::resourceRoundTripAndUpdate()
@@ -166,6 +168,38 @@ void ResourceStoreTest::constructorOpenFailure()
     ResourceStore store(dir.path());
     QVERIFY(!store.isOpen());
     QVERIFY(!store.lastError().isEmpty());
+}
+
+void ResourceStoreTest::listsContextsForSidebar()
+{
+    QTemporaryDir dir;
+    ResourceStore store(dir.filePath("catalog.sqlite"));
+    QVERIFY2(store.isOpen(), qPrintable(store.lastError()));
+    QCOMPARE(store.contexts().size(), 0);
+    const QUuid z = QUuid::createUuid(), a = QUuid::createUuid();
+    QVERIFY(store.saveContext(Context(z, "Zoo", "Last")));
+    QVERIFY(store.saveContext(Context(a, "alpha", "First")));
+    const auto contexts = store.contexts();
+    QCOMPARE(contexts.size(), 2);
+    QCOMPARE(contexts.at(0).id(), a);
+    QCOMPARE(contexts.at(0).description(), QString("First"));
+    QCOMPARE(contexts.at(1).id(), z);
+}
+
+void ResourceStoreTest::savesResourceAndMembershipTogether()
+{
+    ResourceStore store(":memory:");
+    const auto id = QUuid::createUuid();
+    const Resource resource{QUuid::createUuid(), Resource::Type::Url, QUrl("https://example.org"), {}};
+    QVERIFY(!store.saveResourceInContext(id, resource));
+    QVERIFY(!store.resource(resource.id));
+    QVERIFY(store.saveContext(Context(id, "Work")));
+    QVERIFY(store.saveResourceInContext(id, resource));
+    QCOMPARE(store.contexts().first().resourceIds(), QVector<QUuid>{resource.id});
+    const auto other = QUuid::createUuid();
+    QVERIFY(store.saveContext(Context(other, "Home")));
+    QVERIFY(store.addResourceToContext(other, resource.id));
+    QCOMPARE(store.contextNamesForResource(resource.id), (QStringList{"Home", "Work"}));
 }
 
 QTEST_GUILESS_MAIN(ResourceStoreTest)

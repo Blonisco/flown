@@ -27,7 +27,9 @@ ResourceLauncher::Result ResourceLauncher::launch(const model::Resource &resourc
         if (!QFileInfo(url.toLocalFile()).isDir()) return Result::MissingDirectory;
         break;
     case model::Resource::Type::File:
-        return Result::UnsupportedType;
+        if (!url.isLocalFile()) return Result::InvalidLocation;
+        if (!QFileInfo(url.toLocalFile()).isFile()) return Result::MissingFile;
+        break;
     default:
         return Result::UnsupportedType;
     }

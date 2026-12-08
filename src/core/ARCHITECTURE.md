@@ -8,7 +8,7 @@
 
 `core/test` 留作 Core 测试目录。
 
-`core/launch` 负责启动资源。`ResourceLauncher::launch(const Resource&)` 按 `Resource::Type` 分发，使用 `Resource::location` 中的 `QUrl` 调用系统默认程序。当前支持 `Url`（HTTP/HTTPS 网页）和 `Directory`（存在的本地文件夹）；`File` 暂未实现。启动结果以 `Result` 返回：系统接受打开请求、地址无效、文件夹不存在、类型不支持或系统打开失败。`OpenRequestAccepted` 不保证目标窗口已经显示。构造函数可注入打开函数，方便在测试中验证分发而不实际启动浏览器或文件管理器。
+`core/launch` 负责启动资源。`ResourceLauncher::launch(const Resource&)` 按 `Resource::Type` 分发，使用 `Resource::location` 中的 `QUrl` 调用系统默认程序。当前支持 `Url`（HTTP/HTTPS 网页）、`Directory`（存在的本地目录）和 `File`（存在的本地文件）。启动结果以 `Result` 返回：系统接受打开请求、地址无效、文件或目录不存在、类型不支持或系统打开失败。`OpenRequestAccepted` 不保证目标窗口已经显示。构造函数可注入打开函数，方便在测试中验证分发而不实际启动浏览器或文件管理器。
 
 ## 数据模型
 
@@ -24,6 +24,6 @@
 
 ## 存储接口
 
-`saveResource()` 和 `saveContext()` 按 UUID 插入或更新各自的记录。`saveContext()` 不同步 `Context::resourceIds()`；使用 `addResourceToContext()` 和 `removeResourceFromContext()` 单独修改关联。关联的复合主键防止重复；重复添加同一关联视为成功。
+`saveResource()` 和 `saveContext()` 按 UUID 插入或更新各自的记录。`saveContext()` 不同步 `Context::resourceIds()`；使用 `addResourceToContext()` 和 `removeResourceFromContext()` 单独修改关联。新增资源并加入情景时，使用 `saveResourceInContext()` 在一个事务内保存资源和关联，任一步失败都会回滚。关联的复合主键防止重复；重复添加同一关联视为成功。
 
-`resource()`、`context()` 和 `resourcesInContext()` 负责读取。`context()` 会读取关联，并填充返回对象的 `resourceIds()`。写入或查询失败时，可通过 `lastError()` 获取 SQLite 错误；查询接口使用空结果表示未找到，调用方需要结合错误信息判断查询失败。
+`contexts()` 按名称返回情景及其资源 ID，供侧栏显示数量。`contextNamesForResource()` 查询资源所属的所有情景名称。`resource()`、`context()` 和 `resourcesInContext()` 负责读取。`context()` 会读取关联，并填充返回对象的 `resourceIds()`。写入或查询失败时，可通过 `lastError()` 获取 SQLite 错误；查询接口使用空结果表示未找到，调用方需要结合错误信息判断查询失败。

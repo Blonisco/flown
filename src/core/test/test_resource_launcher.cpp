@@ -1,6 +1,7 @@
 #include "core/launch/resource_launcher.h"
 
 #include <QTemporaryDir>
+#include <QFile>
 #include <QtTest>
 
 using flown::launch::ResourceLauncher;
@@ -11,6 +12,7 @@ class ResourceLauncherTest : public QObject {
 private slots:
     void opensWebUrl();
     void opensDirectory();
+    void opensFile();
     void rejectsInvalidResources();
     void reportsOpenFailure();
 };
@@ -37,6 +39,22 @@ void ResourceLauncherTest::opensDirectory()
     QCOMPARE(opened, folder);
 }
 
+void ResourceLauncherTest::opensFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath("document.txt");
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    QUrl opened;
+    ResourceLauncher launcher([&](const QUrl &url) { opened = url; return true; });
+    const QUrl url = QUrl::fromLocalFile(path);
+    QCOMPARE(launcher.launch({QUuid::createUuid(), Resource::Type::File, url, {}}),
+             ResourceLauncher::Result::OpenRequestAccepted);
+    QCOMPARE(opened, url);
+}
+
 void ResourceLauncherTest::rejectsInvalidResources()
 {
     int calls = 0;
@@ -53,7 +71,13 @@ void ResourceLauncherTest::rejectsInvalidResources()
              ResourceLauncher::Result::MissingDirectory);
     QCOMPARE(launcher.launch({{}, Resource::Type::File,
                               QUrl::fromLocalFile(dir.path()), {}}),
-             ResourceLauncher::Result::UnsupportedType);
+             ResourceLauncher::Result::MissingFile);
+    QCOMPARE(launcher.launch({{}, Resource::Type::File,
+                              QUrl::fromLocalFile(dir.filePath("missing.txt")), {}}),
+             ResourceLauncher::Result::MissingFile);
+    QCOMPARE(launcher.launch({{}, Resource::Type::File,
+                              QUrl("https://example.com"), {}}),
+             ResourceLauncher::Result::InvalidLocation);
     QCOMPARE(calls, 0);
 }
 

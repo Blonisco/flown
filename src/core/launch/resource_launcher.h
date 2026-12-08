@@ -12,6 +12,7 @@ public:
     enum class Result {
         OpenRequestAccepted,
         InvalidLocation,
+        MissingFile,
         MissingDirectory,
         UnsupportedType,
         OpenFailed,

@@ -25,6 +25,18 @@ target_link_libraries(flown
         Qt::Widgets
 )
 
+if(BUILD_TESTING)
+    add_executable(flown_gui_test
+        src/gui/test/test_mainwindow.cpp
+        src/gui/mainwindow.cpp
+        src/gui/mainwindow.h
+        src/gui/mainwindow.ui
+    )
+    target_link_libraries(flown_gui_test PRIVATE flown_core Qt6::Widgets Qt6::Test)
+    add_test(NAME flown_gui_test COMMAND flown_gui_test)
+    set_tests_properties(flown_gui_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 install(TARGETS flown
     BUNDLE  DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

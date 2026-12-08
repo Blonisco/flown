@@ -6,6 +6,7 @@
 
 #include <QSqlDatabase>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 #include <optional>
 
@@ -24,6 +25,7 @@ public:
     QString lastError() const;
 
     bool saveResource(const model::Resource &resource);
+    bool saveResourceInContext(const QUuid &contextId, const model::Resource &resource);
     bool saveContext(const model::Context &context);
     bool deleteResource(const QUuid &id);
     bool deleteContext(const QUuid &id);
@@ -32,6 +34,8 @@ public:
 
     std::optional<model::Resource> resource(const QUuid &id);
     std::optional<model::Context> context(const QUuid &id);
+    QVector<model::Context> contexts();
+    QStringList contextNamesForResource(const QUuid &resourceId);
     QVector<model::Resource> resourcesInContext(const QUuid &contextId);
 
 private:
